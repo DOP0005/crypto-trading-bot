@@ -29,6 +29,7 @@ En esta fase el bot **no opera**:
 ```bash
 npm install
 cp .env.example .env        # ajusta los valores si hace falta
+npm run probe               # qué exchanges responden desde tu conexión → pon uno en EXCHANGE
 docker compose up -d        # PostgreSQL local en el puerto 55432 (POSTGRES_PORT)
 npm run migrate             # crea la tabla candles
 npm run sync                # descarga el histórico (la primera vez tarda unos minutos)
@@ -39,6 +40,7 @@ npm run status              # cuántas velas hay por par
 
 | Comando | Qué hace |
 |---------|----------|
+| `npm run probe` | Prueba varios exchanges con BTC/USDT y muestra cuáles responden, cuáles bloquean tu ubicación y desde qué fecha tienen histórico. No usa la base de datos. Acepta ids concretos: `npm run probe -- okx gate`. |
 | `npm run migrate` | Crea o actualiza las tablas |
 | `npm run sync` | La primera vez descarga desde `BACKFILL_FROM`; las siguientes solo lo nuevo. Se puede repetir sin duplicar datos. |
 | `npm run watch` | Sincroniza en bucle cada `SYNC_INTERVAL_MINUTES` minutos. Se detiene limpio con Ctrl+C. |
@@ -67,9 +69,9 @@ TEST_DATABASE_URL=postgres://bot:bot@localhost:55432/trading_bot_test npm test
 
 ## Notas importantes
 
-**Acceso a la API del exchange.** Leer datos públicos no requiere cuenta, pero algunos exchanges bloquean peticiones según el país de la IP de origen. Si `sync` falla con errores 403/451 o de conexión:
-- Prueba otro valor en `EXCHANGE` (por ejemplo `okx`, `bybit`, `kucoin` o `gateio`).
-- O ejecuta el recolector desde un servidor (VPS) en otro país, que es donde vivirá el bot de todas formas.
+**Acceso a la API del exchange.** Leer datos públicos no requiere cuenta, pero muchos exchanges bloquean peticiones según el país de la IP de origen (Binance, por ejemplo, responde HTTP 451 desde Cuba). Cuando eso pasa, `sync` se detiene enseguida con un mensaje claro en lugar de reintentar. Ejecuta `npm run probe` y elige un exchange que responda. Para backtesting, cualquier exchange líquido sirve: los precios de BTC/USDT apenas difieren entre ellos.
+
+No conviene esquivar un bloqueo geográfico con VPN o servidores en otro país. Viola los términos del exchange, y si en una fase posterior el bot opera con dinero, ese mismo exchange puede congelar la cuenta.
 
 **Los huecos no siempre son errores.** Los exchanges tienen caídas y mantenimientos, y en esos periodos no existen velas. `npm run gaps` los muestra para que puedas decidir. El backtester de la fase 2 deberá tenerlos en cuenta en lugar de inventar datos.
 
@@ -81,12 +83,14 @@ TEST_DATABASE_URL=postgres://bot:bot@localhost:55432/trading_bot_test npm test
 
 ```
 src/
-  cli.ts                     comandos (migrate, sync, watch, status, gaps)
+  cli.ts                     comandos (probe, migrate, sync, watch, status, gaps)
   config.ts                  lectura y validación del .env
   market/
     types.ts                 Candle y la interfaz MarketDataSource
     timeframe.ts             conversión de temporalidades
     ccxt-source.ts           datos públicos vía ccxt, con reintentos
+    errors.ts                distingue bloqueo geográfico, fallo pasajero y error definitivo
+    probe.ts                 diagnóstico de acceso e histórico por exchange
   collector/
     collector.ts             sincronización incremental e idempotente
     validation.ts            validación de velas y detección de huecos

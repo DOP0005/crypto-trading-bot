@@ -6,6 +6,8 @@ import { findGaps } from './collector/validation';
 import { loadConfig, type AppConfig } from './config';
 import { logger } from './logger';
 import { CcxtMarketDataSource } from './market/ccxt-source';
+import { LocationBlockedError } from './market/errors';
+import { PROBE_CANDIDATES, probeExchange } from './market/probe';
 import { parseTimeframe } from './market/timeframe';
 import { TypeOrmCandleStore } from './storage/candle-store';
 import { createDataSource } from './storage/data-source';
@@ -32,8 +34,15 @@ async function syncAll(config: AppConfig, ds: DataSource): Promise<void> {
       const r = await collector.sync(symbol);
       logger.info(`${symbol}: ${r.written} velas guardadas, ${r.rejected} descartadas, última ${iso(r.lastOpenTime)}`);
     } catch (err) {
-      // Un par que falla no detiene a los demás.
+      if (err instanceof LocationBlockedError) {
+        // Afecta a todos los pares por igual: no tiene sentido seguir intentando.
+        logger.error(err.message);
+        process.exitCode = 1;
+        return;
+      }
+      // Cualquier otro fallo en un par no detiene a los demás.
       logger.error(`${symbol}: ${(err as Error).message}`);
+      process.exitCode = 1;
     }
   }
 }
@@ -128,6 +137,49 @@ program
         if (gaps.length > 20) console.log(`  ... y ${gaps.length - 20} más`);
       }
     });
+  });
+
+program
+  .command('probe')
+  .description('Comprueba qué exchanges responden desde tu conexión y cuánto histórico ofrecen')
+  .argument('[exchanges...]', 'ids de ccxt a probar (por defecto, una lista de exchanges líquidos)')
+  .action(async (ids: string[]) => {
+    // No necesita base de datos: solo lee el .env si existe.
+    const timeframe = process.env.TIMEFRAME ?? '1h';
+    const since = Date.parse(process.env.BACKFILL_FROM ?? '2021-01-01');
+    const symbol = 'BTC/USDT';
+    const candidates = ids.length ? ids : PROBE_CANDIDATES;
+    logger.info(`Probando ${candidates.length} exchanges con ${symbol} ${timeframe}...`);
+
+    const results = await Promise.all(
+      candidates.map(async (id) => {
+        try {
+          return await probeExchange(new CcxtMarketDataSource(id, { maxRetries: 0, timeoutMs: 15_000 }), symbol, timeframe, since);
+        } catch (err) {
+          return { exchange: id, status: 'error' as const, historyFrom: null, latest: null, detail: (err as Error).message };
+        }
+      }),
+    );
+
+    const order = { ok: 0, error: 1, bloqueado: 2 };
+    results.sort((a, b) => order[a.status] - order[b.status] || (a.historyFrom ?? Infinity) - (b.historyFrom ?? Infinity));
+    console.table(
+      results.map((r) => ({
+        exchange: r.exchange,
+        estado: r.status,
+        'histórico desde': r.historyFrom ? iso(r.historyFrom).slice(0, 10) : '',
+        'última vela': r.latest ? iso(r.latest).slice(0, 16) : '',
+        detalle: r.detail.slice(0, 70),
+      })),
+    );
+
+    const usable = results.filter((r) => r.status === 'ok');
+    if (usable.length === 0) {
+      logger.warn('Ningún exchange respondió desde esta conexión.');
+      process.exitCode = 1;
+    } else {
+      logger.info(`Pon EXCHANGE=<uno de los "ok"> en tu .env. Mejor el que tenga el histórico más antiguo.`);
+    }
   });
 
 program.parseAsync().catch((err: Error) => {
