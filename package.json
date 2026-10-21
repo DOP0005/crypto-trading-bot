@@ -1,0 +1,38 @@
+{
+  "name": "crypto-trading-bot",
+  "version": "1.0.0",
+  "description": "Bot de trading cripto para uso propio. Fase 1: recolección de datos de mercado.",
+  "scripts": {
+    "test": "jest",
+    "build": "tsc -p .",
+    "typecheck": "tsc -p . --noEmit",
+    "migrate": "tsx src/cli.ts migrate",
+    "sync": "tsx src/cli.ts sync",
+    "watch": "tsx src/cli.ts watch",
+    "status": "tsx src/cli.ts status",
+    "gaps": "tsx src/cli.ts gaps"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "ccxt": "^4.5.89",
+    "commander": "^15.0.0",
+    "dotenv": "^18.0.8",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "typeorm": "^1.1.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.5",
+    "@types/pg": "^8.23.1",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  },
+  "private": "true",
+  "engines": {
+    "node": ">=20"
+  }
+}
