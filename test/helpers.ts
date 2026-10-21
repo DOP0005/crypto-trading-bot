@@ -29,13 +29,16 @@ export class FakeSource implements MarketDataSource {
     private readonly end: number,
     private readonly missing = new Set<number>(),
     private readonly overrides = new Map<number, Partial<Candle>>(),
+    /** Máximo de velas que el exchange devuelve por petición, pida lo que se pida. */
+    private readonly pageCap = Infinity,
   ) {}
 
   async fetchCandles(symbol: string, timeframe: string, since: number, limit: number): Promise<Candle[]> {
     this.calls.push({ since, limit });
     const out: Candle[] = [];
     // Como los exchanges reales, si `since` es anterior al inicio devuelve desde el inicio.
-    for (let t = Math.max(since, this.start); t < this.end && out.length < limit; t += HOUR) {
+    const max = Math.min(limit, this.pageCap);
+    for (let t = Math.max(since, this.start); t < this.end && out.length < max; t += HOUR) {
       if (!this.missing.has(t)) out.push(candle(t, { symbol, timeframe, ...this.overrides.get(t) }));
     }
     return out;

@@ -73,8 +73,9 @@ export class CandleCollector {
       }
       logger.info(`${symbol} ${this.options.timeframe}: +${valid.length} velas hasta ${new Date(newest).toISOString()}`);
 
-      // Si el exchange devolvió menos de lo pedido, ya estamos al día.
-      if (batch.length < this.batchLimit) break;
+      // No se para porque el lote venga incompleto: cada exchange tiene su propio
+      // máximo por petición (OKX devuelve 300 aunque se pidan 1000). El bucle termina
+      // cuando ya no hay velas cerradas nuevas, o cuando `since` alcanza el presente.
       since = newest + this.timeframeMs;
     }
 

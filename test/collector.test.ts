@@ -28,6 +28,35 @@ describe('CandleCollector', () => {
     expect(result.lastOpenTime).toBe(T0 + 24 * HOUR);
   });
 
+  it('sigue paginando si el exchange devuelve menos velas de las pedidas (OKX: 300 por petición)', async () => {
+    const source = new FakeSource(T0, T0 + 1000 * HOUR, new Set(), new Map(), 300);
+    const store = new InMemoryStore();
+    const collector = new CandleCollector(source, store, {
+      timeframe: '1h',
+      backfillFrom: T0,
+      batchLimit: 1000,
+      now: () => T0 + 1000 * HOUR,
+    });
+
+    const result = await collector.sync('BTC/USDT');
+
+    expect(result.written).toBe(1000);
+    expect(result.lastOpenTime).toBe(T0 + 999 * HOUR);
+    expect(source.calls.map((c) => c.since)).toEqual([T0, T0 + 300 * HOUR, T0 + 600 * HOUR, T0 + 900 * HOUR]);
+  });
+
+  it('termina cuando el exchange solo devuelve la vela en curso', async () => {
+    // Son las 10:30: el exchange ya tiene la vela de las 10:00, pero aún no está cerrada.
+    const source = new FakeSource(T0, T0 + 11 * HOUR, new Set(), new Map(), 3);
+    const store = new InMemoryStore();
+    const collector = new CandleCollector(source, store, { timeframe: '1h', backfillFrom: T0, now: () => T0 + 10.5 * HOUR });
+
+    const result = await collector.sync('BTC/USDT');
+
+    expect(result.written).toBe(10);
+    expect(source.calls.at(-1)?.since).toBe(T0 + 9 * HOUR);
+  });
+
   it('no guarda la vela que todavía está abierta', async () => {
     // Son las 10:30: la vela de las 10:00 sigue en curso.
     const { store, collector } = setup({ hours: 11, nowOffset: 10.5 * HOUR });
