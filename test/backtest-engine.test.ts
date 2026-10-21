@@ -1,4 +1,7 @@
 import { runBacktest } from '../src/backtest/engine';
+import type { BacktestResult } from '../src/backtest/types';
+
+const computeExposure = (r: BacktestResult) => r.equity.reduce((s, p) => s + p.weight, 0) / r.equity.length;
 import { BuyAndHold } from '../src/backtest/strategies/buy-and-hold';
 import type { BacktestConfig, Signal, Strategy, StrategyContext } from '../src/backtest/types';
 import type { Candle } from '../src/market/types';
@@ -116,7 +119,8 @@ describe('runBacktest', () => {
     const result = runBacktest(candles, new BuyAndHold(), NO_COSTS);
     expect(result.trades).toHaveLength(1);
     expect(result.equity.map((p) => Math.round(p.equity))).toEqual([1000, 1000, 500, 800, 1200]);
-    expect(result.barsInMarket).toBe(4);
+    // En el mercado 4 de 5 velas, con todo el capital.
+    expect(computeExposure(result)).toBeCloseTo(0.8);
   });
 
   it('rechaza configuraciones absurdas', () => {

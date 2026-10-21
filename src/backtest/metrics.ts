@@ -13,13 +13,15 @@ export interface Metrics {
   maxDrawdown: number;
   /** Sharpe anualizado sobre rendimientos por vela, tasa libre de riesgo 0. */
   sharpe: number;
+  /** Operaciones de ida y vuelta (todo o nada) u órdenes de reajuste (modo gradual). */
   trades: number;
+  /** % de operaciones ganadoras. NaN en modo gradual, donde no hay operaciones de ida y vuelta. */
   winRate: number;
   avgWin: number;
   avgLoss: number;
   /** Ganancias brutas / pérdidas brutas. >1 significa que gana más de lo que pierde. */
   profitFactor: number;
-  /** Fracción del tiempo con posición abierta. */
+  /** Fracción media del patrimonio invertida (1 = siempre todo dentro). */
   exposure: number;
   feesPaid: number;
   years: number;
@@ -51,6 +53,7 @@ export function computeMetrics(result: BacktestResult, timeframeMs: number): Met
   const barsPerYear = YEAR_MS / timeframeMs;
   const sharpe = std > 0 ? (mean / std) * Math.sqrt(barsPerYear) : 0;
 
+  const weighted = result.mode === 'weighted';
   const wins = trades.filter((t) => t.pnl > 0);
   const losses = trades.filter((t) => t.pnl <= 0);
   const grossWin = wins.reduce((s, t) => s + t.pnl, 0);
@@ -63,13 +66,19 @@ export function computeMetrics(result: BacktestResult, timeframeMs: number): Met
     cagr: years > 0 && final > 0 ? (final / initial) ** (1 / years) - 1 : 0,
     maxDrawdown,
     sharpe,
-    trades: trades.length,
-    winRate: trades.length ? wins.length / trades.length : 0,
-    avgWin: wins.length ? wins.reduce((s, t) => s + t.returnPct, 0) / wins.length : 0,
-    avgLoss: losses.length ? losses.reduce((s, t) => s + t.returnPct, 0) / losses.length : 0,
-    profitFactor: grossLoss > 0 ? grossWin / grossLoss : grossWin > 0 ? Number.POSITIVE_INFINITY : 0,
-    exposure: equity.length ? result.barsInMarket / equity.length : 0,
-    feesPaid: trades.reduce((s, t) => s + t.fees, 0),
+    trades: weighted ? result.fills.length : trades.length,
+    winRate: weighted ? Number.NaN : trades.length ? wins.length / trades.length : 0,
+    avgWin: weighted ? Number.NaN : wins.length ? wins.reduce((s, t) => s + t.returnPct, 0) / wins.length : 0,
+    avgLoss: weighted ? Number.NaN : losses.length ? losses.reduce((s, t) => s + t.returnPct, 0) / losses.length : 0,
+    profitFactor: weighted
+      ? Number.NaN
+      : grossLoss > 0
+        ? grossWin / grossLoss
+        : grossWin > 0
+          ? Number.POSITIVE_INFINITY
+          : 0,
+    exposure: equity.length ? equity.reduce((s, p) => s + p.weight, 0) / equity.length : 0,
+    feesPaid: result.fills.reduce((s, f) => s + f.fee, 0),
     years,
   };
 }

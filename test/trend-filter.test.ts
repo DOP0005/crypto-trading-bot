@@ -19,16 +19,16 @@ describe('TrendFilter', () => {
 
   it('compra solo si el cierre supera la media más la banda', () => {
     // media de [100,100,100,104] = 101; umbral 106.05
-    expect(tf.decide(window([100, 100, 100, 104]), { inPosition: false })).toBe('hold');
+    expect(tf.decide!(window([100, 100, 100, 104]), { inPosition: false, weight: 0 })).toBe('hold');
     // media de [100,100,100,120] = 105; umbral 110.25
-    expect(tf.decide(window([100, 100, 100, 120]), { inPosition: false })).toBe('buy');
+    expect(tf.decide!(window([100, 100, 100, 120]), { inPosition: false, weight: 0 })).toBe('buy');
   });
 
   it('vende solo si el cierre cae por debajo de la media menos la banda', () => {
     // media 99; umbral 94.05
-    expect(tf.decide(window([100, 100, 100, 96]), { inPosition: true })).toBe('hold');
+    expect(tf.decide!(window([100, 100, 100, 96]), { inPosition: true, weight: 1 })).toBe('hold');
     // media 95; umbral 90.25
-    expect(tf.decide(window([100, 100, 100, 80]), { inPosition: true })).toBe('sell');
+    expect(tf.decide!(window([100, 100, 100, 80]), { inPosition: true, weight: 1 })).toBe('sell');
   });
 
   it('la banda evita operar en un mercado lateral', () => {

@@ -2,11 +2,13 @@ import type { Strategy } from '../types';
 import { BuyAndHold } from './buy-and-hold';
 import { SmaCross } from './sma-cross';
 import { TrendFilter } from './trend-filter';
+import { VolTarget } from './vol-target';
 
 /** Registro de estrategias disponibles desde la línea de comandos. */
 export const STRATEGIES: Record<string, (params: Record<string, number>) => Strategy> = {
   'sma-cross': (p) => new SmaCross(p),
   'trend-filter': (p) => new TrendFilter(p),
+  'vol-target': (p) => new VolTarget(p),
   'buy-and-hold': () => new BuyAndHold(),
 };
 

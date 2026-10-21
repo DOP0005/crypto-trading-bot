@@ -21,8 +21,15 @@ function trade(pnl: number, cost = 1000): Trade {
   };
 }
 
-function result(equities: number[], trades: Trade[] = [], barsInMarket = 0): BacktestResult {
-  return { config, trades, barsInMarket, equity: equities.map((equity, i) => ({ time: T0 + i * HOUR, equity })) };
+function result(equities: number[], trades: Trade[] = [], weights: number[] = []): BacktestResult {
+  return {
+    config,
+    mode: 'binary',
+    trades,
+    // Una orden por operación, con la comisión de la operación.
+    fills: trades.map((t) => ({ time: t.exitTime, side: 'sell', quantity: 1, price: 1, value: 1, fee: t.fees })),
+    equity: equities.map((equity, i) => ({ time: T0 + i * HOUR, equity, weight: weights[i] ?? 0 })),
+  };
 }
 
 describe('computeMetrics', () => {
@@ -55,8 +62,21 @@ describe('computeMetrics', () => {
     expect(m.cagr).toBeCloseTo(1, 2);
   });
 
-  it('exposición = fracción del tiempo en el mercado', () => {
-    expect(computeMetrics(result([1000, 1000, 1000, 1000], [], 1), HOUR).exposure).toBe(0.25);
+  it('exposición = peso medio invertido', () => {
+    expect(computeMetrics(result([1000, 1000, 1000, 1000], [], [1, 0, 0, 0]), HOUR).exposure).toBe(0.25);
+    expect(computeMetrics(result([1000, 1000], [], [0.5, 0.3]), HOUR).exposure).toBeCloseTo(0.4);
+  });
+
+  it('en modo gradual no inventa estadísticas de operaciones de ida y vuelta', () => {
+    const r: BacktestResult = { ...result([1000, 1010]), mode: 'weighted', fills: [
+      { time: T0, side: 'buy', quantity: 1, price: 1, value: 500, fee: 0.5 },
+      { time: T0 + HOUR, side: 'sell', quantity: 1, price: 1, value: 200, fee: 0.2 },
+    ] };
+    const m = computeMetrics(r, HOUR);
+    expect(m.trades).toBe(2);
+    expect(m.feesPaid).toBeCloseTo(0.7);
+    expect(m.winRate).toBeNaN();
+    expect(m.profitFactor).toBeNaN();
   });
 
   it('sin operaciones ni volatilidad no inventa números', () => {

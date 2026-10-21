@@ -111,7 +111,8 @@ Cada ejecución se guarda en la tabla `backtest_runs`: estrategia, parámetros, 
 - **Sharpe:** rendimiento por unidad de volatilidad, anualizado. Por encima de 1 es bueno; comprar y aguantar BTC suele rondar 1.
 - **% de operaciones ganadoras, ganancia media y pérdida media:** una estrategia puede acertar solo el 35 % y aun así ganar, si sus ganancias son mucho mayores que sus pérdidas.
 - **Profit factor:** ganancias brutas entre pérdidas brutas. Por debajo de 1, pierde dinero.
-- **Tiempo en el mercado y comisiones pagadas:** muchas operaciones significan muchos costes.
+- **Exposición media y comisiones pagadas:** la exposición es la fracción media del patrimonio invertida. Muchas operaciones significan muchos costes.
+- En modo gradual no hay operaciones de ida y vuelta: % de aciertos y profit factor aparecen como "—", y se informa del número de órdenes.
 
 ### Estrategias disponibles
 
@@ -119,7 +120,12 @@ Cada ejecución se guarda en la tabla `backtest_runs`: estrategia, parámetros, 
 |--------|-----------|------|
 | `buy-and-hold` | — | La referencia. |
 | `sma-cross` | `fast`, `slow` | Compra cuando la media rápida cruza al alza la lenta; vende al cruzar a la baja. |
-| `trend-filter` | `period`, `band` | Mantiene el activo mientras el cierre esté por encima de su media (con una banda de tolerancia); pasa a liquidez si cae por debajo. Busca esquivar los grandes desplomes. |
+| `trend-filter` | `period`, `band` | Mantiene el activo mientras el cierre esté por encima de su media (con una banda de tolerancia); pasa a liquidez si cae por debajo. Busca esquivar los grandes desplomes. ❌ Hipótesis 001 rechazada. |
+| `vol-target` | `vol`, `target`, `threshold` | Exposición gradual: invierte `target` / volatilidad reciente (máximo 100 %). Reduce la posición cuando el mercado se agita. Solo reajusta si el cambio supera `threshold`. |
+
+Hay dos estilos de estrategia:
+- **Todo o nada** (`decide`): comprar o vender todo.
+- **Exposición gradual** (`targetWeight`): devuelve qué fracción del patrimonio debe estar invertida, y el motor compra o vende la diferencia en la apertura siguiente, pagando costes en cada reajuste.
 
 ### Hipótesis
 
@@ -127,7 +133,7 @@ Cada idea se registra en `docs/hipotesis/` **antes** de ver los resultados: qué
 
 ### Añadir una estrategia
 
-Implementa la interfaz `Strategy` en `src/backtest/strategies/` (nombre, parámetros, `lookback` y `decide()`) y regístrala en `src/backtest/strategies/index.ts`. Ver `sma-cross.ts` como ejemplo.
+Implementa la interfaz `Strategy` en `src/backtest/strategies/` (nombre, parámetros, `lookback` y `decide()` o `targetWeight()`) y regístrala en `src/backtest/strategies/index.ts`. Ver `sma-cross.ts` como ejemplo.
 
 ## Notas importantes
 
@@ -160,7 +166,7 @@ src/
     metrics.ts               rendimiento, CAGR, drawdown, Sharpe, profit factor...
     periods.ts               separación train/test
     runner.ts                estrategia contra benchmark y conclusiones
-    strategies/              buy-and-hold, sma-cross, trend-filter y el registro
+    strategies/              buy-and-hold, sma-cross, trend-filter, vol-target y el registro
   collector/
     collector.ts             sincronización incremental e idempotente
     validation.ts            validación de velas y detección de huecos

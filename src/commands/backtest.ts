@@ -13,11 +13,11 @@ import { BacktestRunStore } from '../storage/backtest-run-store';
 import { TypeOrmCandleStore } from '../storage/candle-store';
 import { withDb } from '../storage/with-db';
 
-const pct = (x: number) => `${(x * 100).toFixed(2)} %`;
-const num = (x: number, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '∞');
+const pct = (x: number) => (Number.isNaN(x) ? '—' : `${(x * 100).toFixed(2)} %`);
+const num = (x: number, d = 2) => (Number.isNaN(x) ? '—' : Number.isFinite(x) ? x.toFixed(d) : '∞');
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
-function metricRows(s: Metrics, b: Metrics) {
+function metricRows(s: Metrics, b: Metrics, weighted: boolean) {
   const row = (métrica: string, f: (m: Metrics) => string) => ({ métrica, estrategia: f(s), 'comprar y aguantar': f(b) });
   return [
     row('Capital final', (m) => num(m.finalEquity)),
@@ -25,12 +25,12 @@ function metricRows(s: Metrics, b: Metrics) {
     row('Rendimiento anual (CAGR)', (m) => pct(m.cagr)),
     row('Peor caída (drawdown)', (m) => `-${pct(m.maxDrawdown)}`),
     row('Sharpe', (m) => num(m.sharpe)),
-    row('Operaciones', (m) => String(m.trades)),
+    row(weighted ? 'Órdenes (compras y reajustes)' : 'Operaciones', (m) => String(m.trades)),
     row('% operaciones ganadoras', (m) => pct(m.winRate)),
     row('Ganancia media', (m) => pct(m.avgWin)),
     row('Pérdida media', (m) => pct(m.avgLoss)),
     row('Profit factor', (m) => num(m.profitFactor)),
-    row('Tiempo en el mercado', (m) => pct(m.exposure)),
+    row('Exposición media', (m) => pct(m.exposure)),
     row('Comisiones pagadas*', (m) => num(m.feesPaid)),
   ];
 }
@@ -135,9 +135,9 @@ export function registerBacktestCommands(program: Command): void {
         console.log(
           `\n${strategy.name} ${JSON.stringify(strategy.params)} · ${symbol} ${timeframe}${opts.resample ? ` (agrupadas desde ${config.TIMEFRAME})` : ''} · ${config.EXCHANGE}` +
             `\nPeriodo ${period.name}: ${day(first)} → ${day(last)} (${num(s.metrics.years, 1)} años)` +
-            `\nCapital ${btConfig.initialCapital} · comisión ${pct(btConfig.feeRate)} · deslizamiento ${pct(btConfig.slippageRate)} · ${pct(btConfig.positionFraction)} por compra\n`,
+            `\nCapital ${btConfig.initialCapital} · comisión ${pct(btConfig.feeRate)} · deslizamiento ${pct(btConfig.slippageRate)} · ${strategy.targetWeight ? 'exposición gradual' : `${pct(btConfig.positionFraction)} por compra`}\n`,
         );
-        console.table(metricRows(s.metrics, b.metrics));
+        console.table(metricRows(s.metrics, b.metrics, s.result.mode === 'weighted'));
         console.log('* El deslizamiento no aparece aquí: ya está descontado en los precios de ejecución.\n');
         for (const line of verdict(s.metrics, b.metrics)) console.log(`→ ${line}`);
 
