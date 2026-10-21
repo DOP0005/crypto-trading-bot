@@ -87,3 +87,25 @@ describe('compareWithBenchmark', () => {
     expect(benchmark.result.equity).toHaveLength(120);
   });
 });
+
+describe('compareWithBenchmark sin historia suficiente para calentar', () => {
+  it('la referencia empieza cuando la estrategia puede operar, no antes', () => {
+    const closes = Array.from({ length: 100 }, (_, i) => 100 + i);
+    const candles = series(closes);
+    const period = { name: 'custom' as const, from: T0, to: T0 + 100 * HOUR };
+    const { strategy, benchmark, effectiveFrom } = compareWithBenchmark(candles, new SmaCross({ fast: 5, slow: 30 }), NO_COSTS, period, HOUR);
+
+    // lookback 31: primera decisión al cierre de la vela 30, primera ejecución en la 31.
+    expect(effectiveFrom).toBe(T0 + 31 * HOUR);
+    expect(benchmark.result.equity[0]!.time).toBe(effectiveFrom);
+    expect(strategy.result.equity[0]!.time).toBe(effectiveFrom);
+    // Comprar y aguantar decide al cierre de la 30 y entra en la apertura de la 31: misma salida que la estrategia.
+    expect(benchmark.result.trades[0]!.entryTime).toBe(effectiveFrom);
+  });
+
+  it('sin velas suficientes no hay comparación posible', () => {
+    const candles = series([100, 101, 102]);
+    const period = { name: 'custom' as const, from: T0, to: T0 + 3 * HOUR };
+    expect(compareWithBenchmark(candles, new SmaCross({ fast: 2, slow: 5 }), NO_COSTS, period, HOUR).effectiveFrom).toBe(Infinity);
+  });
+});

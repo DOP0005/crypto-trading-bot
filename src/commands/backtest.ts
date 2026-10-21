@@ -7,6 +7,7 @@ import { createStrategy, parseParams, STRATEGIES } from '../backtest/strategies'
 import type { BacktestConfig } from '../backtest/types';
 import { loadConfig } from '../config';
 import { logger } from '../logger';
+import { resample } from '../market/resample';
 import { parseTimeframe } from '../market/timeframe';
 import { BacktestRunStore } from '../storage/backtest-run-store';
 import { TypeOrmCandleStore } from '../storage/candle-store';
@@ -49,6 +50,7 @@ interface BacktestOptions {
   fee: number;
   slippage: number;
   fraction: number;
+  resample?: string;
   confirmTest?: boolean;
   save: boolean;
 }
@@ -67,11 +69,14 @@ export function registerBacktestCommands(program: Command): void {
     .option('--fee <tasa>', 'comisión por operación (0.001 = 0,1 %)', parseFloat, DEFAULT_CONFIG.feeRate)
     .option('--slippage <tasa>', 'deslizamiento por operación (0.0005 = 0,05 %)', parseFloat, DEFAULT_CONFIG.slippageRate)
     .option('--fraction <n>', 'fracción del capital por compra (0–1)', parseFloat, DEFAULT_CONFIG.positionFraction)
+    .option('--resample <tf>', 'agrupa las velas guardadas en una temporalidad mayor: 4h, 12h, 1d...')
     .option('--confirm-test', 'confirma que quieres usar el periodo de examen (2025+)')
     .option('--no-save', 'no guardar la ejecución en el registro (solo para periodos de diseño)')
     .action(async (opts: BacktestOptions) => {
       const config = loadConfig();
-      const tfMs = parseTimeframe(config.TIMEFRAME);
+      // Temporalidad efectiva: la guardada, o la agrupada si se pide --resample.
+      const timeframe = opts.resample ?? config.TIMEFRAME;
+      const tfMs = parseTimeframe(timeframe);
       const symbol = opts.symbol ?? (config.SYMBOLS[0] as string);
       const strategy = createStrategy(opts.strategy, parseParams(opts.params));
       const period = resolvePeriod(opts.period, opts.from, opts.to);
@@ -94,9 +99,10 @@ export function registerBacktestCommands(program: Command): void {
       await withDb(config, async (ds) => {
         const runs = new BacktestRunStore(ds);
         const key = { exchange: config.EXCHANGE, symbol, timeframe: config.TIMEFRAME };
+        const runKey = { ...key, timeframe };
 
         if (testRun) {
-          const previous = await runs.countTestRuns({ ...key, strategy: strategy.name, params: strategy.params });
+          const previous = await runs.countTestRuns({ ...runKey, strategy: strategy.name, params: strategy.params });
           if (previous > 0) {
             logger.warn(
               `Ya miraste el examen ${previous} ${previous === 1 ? 'vez' : 'veces'} con esta misma configuración. ` +
@@ -106,18 +112,28 @@ export function registerBacktestCommands(program: Command): void {
         }
 
         const warmupFrom = period.from - strategy.lookback * tfMs;
-        const candles = await new TypeOrmCandleStore(ds).range(key, warmupFrom, period.to);
+        const stored = await new TypeOrmCandleStore(ds).range(key, warmupFrom, period.to);
+        const candles = opts.resample ? resample(stored, opts.resample) : stored;
         const firstInPeriod = candles.findIndex((c) => c.openTime >= period.from);
         if (firstInPeriod === -1) {
-          throw new Error(`No hay velas de ${symbol} ${config.TIMEFRAME} en el periodo. Ejecuta "npm run sync".`);
+          throw new Error(`No hay velas de ${symbol} ${timeframe} en el periodo. Ejecuta "npm run sync".`);
         }
 
-        const { strategy: s, benchmark: b } = compareWithBenchmark(candles, strategy, btConfig, period, tfMs);
-        const first = candles[firstInPeriod]!.openTime;
+        const { strategy: s, benchmark: b, effectiveFrom } = compareWithBenchmark(candles, strategy, btConfig, period, tfMs);
+        if (!Number.isFinite(effectiveFrom)) {
+          throw new Error(`No hay suficientes velas para calentar la estrategia (necesita ${strategy.lookback} velas de ${timeframe}).`);
+        }
+        const first = effectiveFrom;
+        if (effectiveFrom > candles[firstInPeriod]!.openTime) {
+          logger.warn(
+            `No hay historia suficiente para calentar ${strategy.lookback} velas antes del periodo: ` +
+              `la comparación empieza el ${day(effectiveFrom)}, y comprar y aguantar también.`,
+          );
+        }
         const last = candles[candles.length - 1]!.openTime;
 
         console.log(
-          `\n${strategy.name} ${JSON.stringify(strategy.params)} · ${symbol} ${config.TIMEFRAME} · ${config.EXCHANGE}` +
+          `\n${strategy.name} ${JSON.stringify(strategy.params)} · ${symbol} ${timeframe}${opts.resample ? ` (agrupadas desde ${config.TIMEFRAME})` : ''} · ${config.EXCHANGE}` +
             `\nPeriodo ${period.name}: ${day(first)} → ${day(last)} (${num(s.metrics.years, 1)} años)` +
             `\nCapital ${btConfig.initialCapital} · comisión ${pct(btConfig.feeRate)} · deslizamiento ${pct(btConfig.slippageRate)} · ${pct(btConfig.positionFraction)} por compra\n`,
         );
@@ -128,11 +144,11 @@ export function registerBacktestCommands(program: Command): void {
         if (opts.save || testRun) {
           if (!opts.save) logger.warn('Las ejecuciones sobre el examen siempre se registran: se ignora --no-save.');
           const saved = await runs.save({
-            ...key,
+            ...runKey,
             strategy: strategy.name,
             params: strategy.params,
             period: period.name,
-            rangeFrom: new Date(period.from),
+            rangeFrom: new Date(effectiveFrom),
             rangeTo: new Date(Math.min(period.to, last + tfMs)),
             touchesTest: testRun,
             config: { ...btConfig },

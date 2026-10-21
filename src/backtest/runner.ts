@@ -8,11 +8,19 @@ import type { BacktestConfig, BacktestResult, Strategy } from './types';
 export interface ComparisonResult {
   strategy: { result: BacktestResult; metrics: Metrics };
   benchmark: { result: BacktestResult; metrics: Metrics };
+  /**
+   * Inicio real de la comparación. Puede ser posterior al del periodo si no había historia
+   * suficiente para calentar los indicadores de la estrategia.
+   */
+  effectiveFrom: number;
 }
 
 /**
  * Ejecuta la estrategia y la referencia (comprar y aguantar) sobre exactamente el mismo
  * periodo y con los mismos costes. `candles` debe incluir el calentamiento previo al periodo.
+ *
+ * Ambas empiezan cuando la estrategia puede operar por primera vez: si la referencia empezara
+ * antes, se compararían periodos distintos.
  */
 export function compareWithBenchmark(
   candles: readonly Candle[],
@@ -22,11 +30,16 @@ export function compareWithBenchmark(
   timeframeMs: number,
 ): ComparisonResult {
   const inPeriod = candles.filter((c) => c.openTime < period.to);
-  const result = runBacktest(inPeriod, strategy, config, period.from);
-  const benchResult = runBacktest(inPeriod, new BuyAndHold(), config, period.from);
+  // La primera decisión es al cierre de la vela lookback-1; la primera ejecución, en la siguiente.
+  const firstTradable = inPeriod[strategy.lookback]?.openTime ?? Number.POSITIVE_INFINITY;
+  const effectiveFrom = Math.max(period.from, firstTradable);
+
+  const result = runBacktest(inPeriod, strategy, config, effectiveFrom);
+  const benchResult = runBacktest(inPeriod, new BuyAndHold(), config, effectiveFrom);
   return {
     strategy: { result, metrics: computeMetrics(result, timeframeMs) },
     benchmark: { result: benchResult, metrics: computeMetrics(benchResult, timeframeMs) },
+    effectiveFrom,
   };
 }
 
@@ -49,6 +62,11 @@ export function verdict(s: Metrics, b: Metrics): string[] {
     lines.push('Gana más que comprar y aguantar, pero asumiendo más riesgo por unidad de rendimiento (Sharpe menor).');
   } else if (betterSharpe && lowerDrawdown) {
     lines.push('Gana menos que comprar y aguantar, pero con caídas menores y mejor Sharpe. Puede tener sentido si se prioriza el riesgo.');
+  } else if (lowerDrawdown) {
+    const pts = ((b.maxDrawdown - s.maxDrawdown) * 100).toFixed(1);
+    lines.push(
+      `NO supera a comprar y aguantar en rendimiento ni en Sharpe, aunque su peor caída es ${pts} puntos menor.`,
+    );
   } else {
     lines.push('NO supera a comprar y aguantar: ni en rendimiento ni en rendimiento ajustado al riesgo.');
   }

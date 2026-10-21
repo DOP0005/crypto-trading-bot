@@ -78,17 +78,18 @@ npm run backtest                                         # sma-cross 20/50 en BT
 npm run backtest -- -s sma-cross -p fast=10,slow=100     # otros parámetros
 npm run backtest -- --symbol ETH/USDT --fee 0.0008       # otro par, otra comisión
 npm run backtest -- --from 2022-01-01 --to 2023-01-01    # rango personalizado
+npm run backtest -- -s trend-filter -p period=200 --resample 1d   # velas diarias agrupadas desde 1h
 npm run runs                                             # historial
 ```
 
-Opciones: `--capital` (1000), `--fee` (0.001 = 0,1 %), `--slippage` (0.0005), `--fraction` (1 = todo el capital por compra), `--no-save`.
+Opciones: `--resample` (agrupa en 2h, 4h, 6h, 8h, 12h o 1d; solo usa días o grupos completos), `--capital` (1000), `--fee` (0.001 = 0,1 %), `--slippage` (0.0005), `--fraction` (1 = todo el capital por compra), `--no-save`.
 
 ### Reglas del motor
 
 1. **Sin mirar al futuro.** La estrategia decide al cierre de una vela y la orden se ejecuta en la apertura de la siguiente. Además, la estrategia solo recibe las últimas `lookback` velas, así que es imposible que vea datos futuros aunque el código tenga un error.
 2. **Costes reales.** Cada compra y cada venta pagan comisión y deslizamiento. Una posición abierta al final del periodo se cierra con costes; no se regala la salida.
 3. **Siempre contra comprar y aguantar.** El benchmark corre sobre exactamente el mismo periodo y con los mismos costes.
-4. **Calentamiento.** Las velas anteriores al periodo solo alimentan los indicadores. No se opera ni se mide antes de la fecha de inicio.
+4. **Calentamiento.** Las velas anteriores al periodo solo alimentan los indicadores. No se opera ni se mide antes de la fecha de inicio. Si no hay historia suficiente (por ejemplo, una media de 200 días con datos desde enero de 2021), la comparación entera, también la de comprar y aguantar, empieza el primer día en que la estrategia puede operar, y el comando lo avisa.
 
 ### Periodos: diseño frente a examen
 
@@ -111,6 +112,18 @@ Cada ejecución se guarda en la tabla `backtest_runs`: estrategia, parámetros, 
 - **% de operaciones ganadoras, ganancia media y pérdida media:** una estrategia puede acertar solo el 35 % y aun así ganar, si sus ganancias son mucho mayores que sus pérdidas.
 - **Profit factor:** ganancias brutas entre pérdidas brutas. Por debajo de 1, pierde dinero.
 - **Tiempo en el mercado y comisiones pagadas:** muchas operaciones significan muchos costes.
+
+### Estrategias disponibles
+
+| Nombre | Parámetros | Idea |
+|--------|-----------|------|
+| `buy-and-hold` | — | La referencia. |
+| `sma-cross` | `fast`, `slow` | Compra cuando la media rápida cruza al alza la lenta; vende al cruzar a la baja. |
+| `trend-filter` | `period`, `band` | Mantiene el activo mientras el cierre esté por encima de su media (con una banda de tolerancia); pasa a liquidez si cae por debajo. Busca esquivar los grandes desplomes. |
+
+### Hipótesis
+
+Cada idea se registra en `docs/hipotesis/` **antes** de ver los resultados: qué se prueba, con qué valores exactos y qué cuenta como éxito. Después se anotan los resultados en el mismo archivo, salgan bien o mal. Es la defensa principal contra el sobreajuste.
 
 ### Añadir una estrategia
 
@@ -141,12 +154,13 @@ src/
     ccxt-source.ts           datos públicos vía ccxt, con reintentos
     errors.ts                distingue bloqueo geográfico, fallo pasajero y error definitivo
     probe.ts                 diagnóstico de acceso e histórico por exchange
+    resample.ts              agrupación de velas (1h → 4h, 1d...)
   backtest/
     engine.ts                simulación: ejecución en la apertura siguiente, costes, cierre final
     metrics.ts               rendimiento, CAGR, drawdown, Sharpe, profit factor...
     periods.ts               separación train/test
     runner.ts                estrategia contra benchmark y conclusiones
-    strategies/              buy-and-hold, sma-cross y el registro de estrategias
+    strategies/              buy-and-hold, sma-cross, trend-filter y el registro
   collector/
     collector.ts             sincronización incremental e idempotente
     validation.ts            validación de velas y detección de huecos
@@ -157,6 +171,7 @@ src/
     data-source.ts           conexión a PostgreSQL
     migrations/              esquema versionado
 test/                        Jest: unitarias + integración opcional
+docs/hipotesis/              hipótesis registradas antes de probarlas, con sus resultados
 ```
 
 El recolector depende de interfaces (`MarketDataSource`, `CandleStore`), no de ccxt ni de TypeORM directamente. Así se prueba sin red ni base de datos. El motor de backtesting es una función pura sobre un array de velas: el paper trader de la fase 3 reutilizará las mismas estrategias.

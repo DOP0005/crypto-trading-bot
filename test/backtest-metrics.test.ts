@@ -94,6 +94,14 @@ describe('verdict', () => {
     expect(lines.join(' ')).toMatch(/caídas menores/);
   });
 
+  it('si no gana pero cae menos, lo dice', () => {
+    const lines = verdict(
+      { ...base, trades: 50, totalReturn: 0.4, sharpe: 0.9, maxDrawdown: 0.57, profitFactor: 2 },
+      { ...base, totalReturn: 0.7, sharpe: 1.1, maxDrawdown: 0.67 },
+    );
+    expect(lines.join(' ')).toMatch(/peor caída es 10\.0 puntos menor/);
+  });
+
   it('sin operaciones no hay nada que valorar', () => {
     expect(verdict(base, base)).toEqual(['La estrategia no hizo ninguna operación en este periodo.']);
   });
