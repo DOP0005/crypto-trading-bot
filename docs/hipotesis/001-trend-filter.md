@@ -1,7 +1,7 @@
 # Hipótesis 001: filtro de tendencia diario
 
 **Registrada:** 2026-10-21, antes de ejecutar ningún backtest con datos reales.
-**Estado:** prueba principal superada con N=100 · robustez pendiente
+**Estado:** ❌ RECHAZADA en la robustez (1 de 3). El examen no se usó.
 
 ## Motivación
 
@@ -94,6 +94,29 @@ Notas:
 - Al aumentar N, la peor caída y el rendimiento bajan de forma monótona (57 → 43 → 35 % y 40 → 35 → 27 %). Es un intercambio suave entre riesgo y rendimiento, no un pico aislado en un valor: indicio a favor de que la regla captura algo real.
 - Muestra pequeña (14 operaciones). La robustez debe confirmarlo.
 
-### Robustez
+### Robustez (2026-10-21) · N=100 · ejecuciones #6, #7 y #8
 
-_(pendiente: R1, R2 y R3 con N=100)_
+Criterio: peor caída menor que la de comprar y aguantar **y** Sharpe ≥ 0,8 × el de comprar y aguantar. Se necesitan 2 de 3.
+
+| Prueba | Estrategia: caída / Sharpe / CAGR | Comprar y aguantar: caída / Sharpe / CAGR | Ops | Caída menor | Sharpe ≥ 0,8× | ¿Pasa? |
+|--------|-------------------------|----------------------------|-----|-------------|---------------|--------|
+| R1 · ETH 2021-07-20 → 2024-12-31 | −58,55 % / 0,32 / 3,77 % | −79,31 % / 0,60 / 19,12 % | 21 | ✅ | ❌ (0,32 < 0,48) | No |
+| R2 · BTC 2021-07-20 → 2022-12-31 | −42,82 % / −0,08 / −8,98 % | −76,63 % / −0,34 / −35,03 % | 5 | ✅ | ✅ | Sí |
+| R3 · BTC 2023-01-01 → 2024-12-31 | −29,33 % / 1,57 / 79,42 % | −26,17 % / 2,01 / 137,33 % | 9 | ❌ | ❌ (1,57 < 1,61) | No |
+
+**Resultado: 1 de 3. Hipótesis rechazada.** El examen (2025+) no se ejecuta y sigue disponible para otras hipótesis.
+
+Nota sobre R2: con Sharpe negativo, el umbral "0,8 × referencia" es más laxo que la propia referencia (−0,27 frente a −0,34). No cambia el resultado, porque la estrategia supera a la referencia incluso sin ese margen. Las próximas hipótesis deberían definir el criterio de Sharpe de forma que no dependa del signo.
+
+## Conclusiones
+
+1. **El filtro reduce las caídas de forma consistente:** entre 20 y 34 puntos en BTC y en ETH. En el desplome de 2021-2022 perdió un 13 % frente al 47 % de comprar y aguantar. Como protección, funciona.
+2. **Pero el coste de esa protección es demasiado alto:**
+   - En ETH acierta solo el 24 %: muchos falsos arranques, y cada uno cuesta entrar y salir.
+   - En el mercado alcista de 2023-2024 se queda fuera en cada corrección y renuncia a casi la mitad del rendimiento (79 % frente a 137 % anual), e incluso con una caída algo mayor.
+3. **Lección de diseño:** "todo dentro o todo fuera" es demasiado brusco. La idea de reducir el riesgo sigue siendo válida; lo que falla es la forma de aplicarla. Las próximas hipótesis deberían ajustar la exposición de forma gradual en lugar de binaria.
+4. **Lección de proceso:** la prueba principal parecía un éxito claro (N=100 cumplía las tres condiciones). Solo la robustez mostró que no generaliza. Sin ella, se habría operado con una regla que en ETH rinde un 3,8 % anual frente al 19 % de no hacer nada.
+
+## Contador de pruebas múltiples
+
+Hipótesis probadas sobre train (2021-2024) hasta ahora: **2** (sma-cross 20/50 en 1h; trend-filter diario). Cada hipótesis nueva sobre los mismos datos aumenta la probabilidad de encontrar un falso positivo por azar. Por eso el examen es imprescindible antes de operar con cualquier hipótesis que supere train y robustez.
