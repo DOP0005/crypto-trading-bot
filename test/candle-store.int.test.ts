@@ -18,8 +18,7 @@ describeDb('TypeOrmCandleStore (PostgreSQL)', () => {
   beforeAll(async () => {
     ds = createDataSource(url as string, false);
     await ds.initialize();
-    await ds.query('DROP TABLE IF EXISTS candles');
-    await ds.query('DROP TABLE IF EXISTS migrations');
+    await ds.query('DROP TABLE IF EXISTS backtest_runs, candles, migrations');
     await ds.runMigrations();
     store = new TypeOrmCandleStore(ds);
   });
@@ -61,6 +60,16 @@ describeDb('TypeOrmCandleStore (PostgreSQL)', () => {
 
   it('la base de datos rechaza velas incoherentes', async () => {
     await expect(store.upsert([candle(T0, { high: 1, low: 2 })])).rejects.toThrow();
+  });
+
+  it('devuelve un rango [from, to) ordenado y con los valores intactos', async () => {
+    await store.upsert([candle(T0 + 2 * HOUR, { close: 102 }), candle(T0, { close: 100 }), candle(T0 + HOUR, { close: 101 })]);
+    const rows = await store.range(key, T0 + HOUR, T0 + 3 * HOUR);
+    expect(rows.map((c) => [c.openTime, c.close])).toEqual([
+      [T0 + HOUR, 101],
+      [T0 + 2 * HOUR, 102],
+    ]);
+    expect(rows[0]).toEqual(candle(T0 + HOUR, { close: 101 }));
   });
 
   it('maneja lotes grandes en varios trozos', async () => {

@@ -8,7 +8,7 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
-  EXCHANGE: z.string().default('binance'),
+  EXCHANGE: z.string().default('okx'),
   SYMBOLS: z
     .string()
     .default('BTC/USDT,ETH/USDT')

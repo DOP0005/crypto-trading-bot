@@ -11,18 +11,10 @@ import { PROBE_CANDIDATES, probeExchange } from './market/probe';
 import { parseTimeframe } from './market/timeframe';
 import { TypeOrmCandleStore } from './storage/candle-store';
 import { createDataSource } from './storage/data-source';
+import { withDb } from './storage/with-db';
+import { registerBacktestCommands } from './commands/backtest';
 
 const iso = (ms: number | null) => (ms === null ? '—' : new Date(ms).toISOString());
-
-async function withDb<T>(config: AppConfig, fn: (ds: DataSource) => Promise<T>): Promise<T> {
-  const ds = createDataSource(config.DATABASE_URL, config.DATABASE_SSL);
-  await ds.initialize();
-  try {
-    return await fn(ds);
-  } finally {
-    await ds.destroy();
-  }
-}
 
 async function syncAll(config: AppConfig, ds: DataSource): Promise<void> {
   const collector = new CandleCollector(new CcxtMarketDataSource(config.EXCHANGE), new TypeOrmCandleStore(ds), {
@@ -181,6 +173,8 @@ program
       logger.info(`Pon EXCHANGE=<uno de los "ok"> en tu .env. Mejor el que tenga el histórico más antiguo.`);
     }
   });
+
+registerBacktestCommands(program);
 
 program.parseAsync().catch((err: Error) => {
   logger.error(err.message);

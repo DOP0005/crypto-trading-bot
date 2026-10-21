@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Bot de trading cripto para uso propio. Fase 1: recolección de datos de mercado.",
   "scripts": {
-    "test": "jest",
+    "test": "jest --runInBand",
     "build": "tsc -p .",
     "typecheck": "tsc -p . --noEmit",
     "migrate": "tsx src/cli.ts migrate",
@@ -11,7 +11,9 @@
     "watch": "tsx src/cli.ts watch",
     "status": "tsx src/cli.ts status",
     "gaps": "tsx src/cli.ts gaps",
-    "probe": "tsx src/cli.ts probe"
+    "probe": "tsx src/cli.ts probe",
+    "backtest": "tsx src/cli.ts backtest",
+    "runs": "tsx src/cli.ts runs"
   },
   "license": "UNLICENSED",
   "dependencies": {

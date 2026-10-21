@@ -6,7 +6,7 @@ describe('loadConfig', () => {
   it('aplica valores por defecto', () => {
     const config = loadConfig(base);
     expect(config).toMatchObject({
-      EXCHANGE: 'binance',
+      EXCHANGE: 'okx',
       SYMBOLS: ['BTC/USDT', 'ETH/USDT'],
       TIMEFRAME: '1h',
       DATABASE_SSL: false,

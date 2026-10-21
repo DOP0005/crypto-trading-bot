@@ -21,6 +21,8 @@ export interface CandleStore {
   /** Inserta o actualiza velas. Devuelve cuántas se escribieron. */
   upsert(candles: Candle[]): Promise<number>;
   latestOpenTime(key: SeriesKey): Promise<number | null>;
+  /** Velas con openTime en [from, to), ordenadas. */
+  range(key: SeriesKey, from: number, to: number): Promise<Candle[]>;
   openTimes(key: SeriesKey): Promise<number[]>;
   summary(exchange: string): Promise<SeriesSummary[]>;
 }
@@ -49,6 +51,26 @@ export class TypeOrmCandleStore implements CandleStore {
       .where('c.exchange = :exchange AND c.symbol = :symbol AND c.timeframe = :timeframe', key)
       .getRawOne<{ max: Date | null }>();
     return row?.max ? new Date(row.max).getTime() : null;
+  }
+
+  async range(key: SeriesKey, from: number, to: number): Promise<Candle[]> {
+    const rows = await this.repo
+      .createQueryBuilder('c')
+      .where('c.exchange = :exchange AND c.symbol = :symbol AND c.timeframe = :timeframe', key)
+      .andWhere('c.open_time >= :from AND c.open_time < :to', { from: new Date(from), to: new Date(to) })
+      .orderBy('c.open_time', 'ASC')
+      .getMany();
+    return rows.map((r) => ({
+      exchange: r.exchange,
+      symbol: r.symbol,
+      timeframe: r.timeframe,
+      openTime: r.openTime.getTime(),
+      open: r.open,
+      high: r.high,
+      low: r.low,
+      close: r.close,
+      volume: r.volume,
+    }));
   }
 
   async openTimes(key: SeriesKey): Promise<number[]> {

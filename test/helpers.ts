@@ -68,6 +68,10 @@ export class InMemoryStore implements CandleStore {
     return s.length ? (s[s.length - 1] as Candle).openTime : null;
   }
 
+  async range(key: SeriesKey, from: number, to: number): Promise<Candle[]> {
+    return this.series(key).filter((c) => c.openTime >= from && c.openTime < to);
+  }
+
   async openTimes(key: SeriesKey): Promise<number[]> {
     return this.series(key).map((c) => c.openTime);
   }
