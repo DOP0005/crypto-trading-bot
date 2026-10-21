@@ -1,7 +1,7 @@
 # Hipótesis 001: filtro de tendencia diario
 
 **Registrada:** 2026-10-21, antes de ejecutar ningún backtest con datos reales.
-**Estado:** pendiente
+**Estado:** prueba principal superada con N=100 · robustez pendiente
 
 ## Motivación
 
@@ -77,4 +77,23 @@ npm run backtest -- -s trend-filter -p period=N,band=0.01 --resample 1d --period
 
 ## Resultados
 
-_(pendiente)_
+### Prueba principal (2026-10-21) · BTC/USDT · 2021-07-20 → 2024-12-31 · ejecuciones #3, #4 y #5
+
+Referencia (comprar y aguantar): peor caída −76,63 %, Sharpe 0,85, CAGR 37,81 %. Umbral de CAGR: 18,91 %.
+
+| N | Peor caída | Sharpe | CAGR | Operaciones | Profit factor | ¿Pasa? |
+|---|-----------|--------|------|-------------|---------------|--------|
+| 50 | −57,28 % ❌ | 1,05 ✅ | 39,93 % ✅ | 20 | 2,94 | No: caída > 50 % |
+| **100** | **−42,82 % ✅** | **0,94 ✅** | **34,89 % ✅** | **14** | **2,96** | **Sí** |
+| 200 | −35,35 % ✅ | 0,80 ❌ | 26,64 % ✅ | 12 | 3,23 | No: Sharpe < referencia |
+
+**Elegido: N = 100**, el único que cumple las tres condiciones.
+
+Notas:
+- N=50 supera a comprar y aguantar incluso en rendimiento, pero incumple el criterio de caída fijado antes de ver los datos. Se descarta según la regla escrita.
+- Al aumentar N, la peor caída y el rendimiento bajan de forma monótona (57 → 43 → 35 % y 40 → 35 → 27 %). Es un intercambio suave entre riesgo y rendimiento, no un pico aislado en un valor: indicio a favor de que la regla captura algo real.
+- Muestra pequeña (14 operaciones). La robustez debe confirmarlo.
+
+### Robustez
+
+_(pendiente: R1, R2 y R3 con N=100)_
