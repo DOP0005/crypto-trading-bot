@@ -29,7 +29,7 @@ En esta fase el bot **no opera**:
 ```bash
 npm install
 cp .env.example .env        # ajusta los valores si hace falta
-docker compose up -d        # PostgreSQL local en el puerto 5432
+docker compose up -d        # PostgreSQL local en el puerto 5433 (POSTGRES_PORT)
 npm run migrate             # crea la tabla candles
 npm run sync                # descarga el histórico (la primera vez tarda unos minutos)
 npm run status              # cuántas velas hay por par
@@ -49,13 +49,14 @@ npm run status              # cuántas velas hay por par
 Para ejecutar también las pruebas de integración contra PostgreSQL, usa una base de datos de pruebas **dedicada**, porque la prueba borra la tabla:
 
 ```bash
-TEST_DATABASE_URL=postgres://bot:bot@localhost:5432/trading_bot_test npm test
+TEST_DATABASE_URL=postgres://bot:bot@localhost:5433/trading_bot_test npm test
 ```
 
 ## Configuración (`.env`)
 
 | Variable | Por defecto | Descripción |
 |----------|-------------|-------------|
+| `POSTGRES_PORT` | `5433` | Puerto local del PostgreSQL de docker compose |
 | `DATABASE_URL` | — | Cadena de conexión a PostgreSQL |
 | `DATABASE_SSL` | `false` | Ponlo en `true` para Neon |
 | `EXCHANGE` | `binance` | Exchange de ccxt del que se leen datos públicos |

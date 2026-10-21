@@ -6,7 +6,8 @@ services:
       POSTGRES_PASSWORD: bot
       POSTGRES_DB: trading_bot
     ports:
-      - "5432:5432"
+      # Puerto en tu máquina. 5433 por defecto para no chocar con un PostgreSQL ya instalado.
+      - "${POSTGRES_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
