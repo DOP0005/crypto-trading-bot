@@ -1,7 +1,7 @@
 # Hipótesis 002: exposición según la volatilidad
 
 **Registrada:** 2026-10-21, antes de ejecutar ningún backtest de esta estrategia con datos reales.
-**Estado:** pendiente
+**Estado:** ❌ RECHAZADA en la prueba principal (ningún valor reduce la caída 15 puntos)
 **Pruebas múltiples:** es la 3.ª hipótesis sobre train (2021-2024). Presupuesto acordado: como máximo 2 más después de la 001; esta consume 1.
 
 ## Motivación
@@ -87,4 +87,27 @@ npm run backtest -- -s vol-target -p vol=30,target=T,threshold=0.1 --resample 1d
 
 ## Resultados
 
-_(pendiente)_
+### Prueba principal (2026-10-21) · BTC/USDT · 2021-02-01 → 2024-12-31 · ejecuciones #9, #10 y #11
+
+Referencia (comprar y aguantar): peor caída −76,63 %, Sharpe 0,74, CAGR 30,30 %.
+Umbrales: caída ≤ −61,63 %, Sharpe ≥ 0,74 y CAGR ≥ 18,18 %.
+
+| target | Peor caída | Sharpe | CAGR | Exposición media | Órdenes | ¿Pasa? |
+|--------|-----------|--------|------|------------------|---------|--------|
+| 0.4 | −64,60 % ❌ | 0,79 ✅ | 27,19 % ✅ | 73,5 % | 72 | No |
+| 0.5 | −71,82 % ❌ | 0,76 ✅ | 28,38 % ✅ | 84,0 % | 53 | No |
+| 0.6 | −73,44 % ❌ | 0,75 ✅ | 28,85 % ✅ | 89,8 % | 40 | No |
+
+**Ningún valor pasa. Hipótesis rechazada.** No se ejecutan robustez ni examen.
+
+## Conclusiones
+
+1. **La volatilidad no anticipó el desplome de 2022.** Fue una bajada lenta y sostenida, con volatilidad menor que la del alcista de 2021. En cripto la volatilidad sube tanto en los rallies como en las caídas, así que la estrategia recortaba exposición en las subidas y la mantenía alta en la bajada. El filtro de tendencia (001) sí recortaba las caídas porque detecta la dirección, no la agitación.
+2. **Mejora marginal del Sharpe** (0,75-0,79 frente a 0,74) con pocas órdenes y costes bajos. Es real pero pequeña.
+3. **Punto ciego del método (afecta también a la 001).** Una parte de cualquier reducción de la caída se debe solo a tener **menos exposición media**, no a la inteligencia de la regla. Con `target=0.4` (exposición media del 73,5 %), una asignación **fija** del 73,5 % en BTC habría reducido la caída de forma parecida, sin ninguna regla. En la 001, con N=100, la exposición media fue del 55 %.
+
+   **Corrección para hipótesis futuras:** comparar también contra una **asignación fija con la misma exposición media** que la estrategia. Una regla solo aporta valor si supera a esa referencia, no solo al 100 % en BTC.
+
+## Contador de pruebas múltiples
+
+Hipótesis probadas sobre train: **3** (sma-cross 1h, trend-filter, vol-target). Presupuesto restante acordado: **1**.
